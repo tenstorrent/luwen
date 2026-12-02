@@ -994,7 +994,11 @@ fn infer_value(raw: &str) -> Value {
 
 /// Inclusive `(path, min, max, unit)` bounds for fields whose legal range is
 /// narrower than their protobuf type.
-const FIELD_RANGES: &[(&str, u64, u64, &str)] = &[("chip_limits.max_tdp_limit", 50, 200, "W")];
+const FIELD_RANGES: &[(&str, u64, u64, &str)] = &[
+    ("chip_limits.max_tdp_limit", 50, 200, "W"),
+    // Matches the clamp InitVoltagePPM applies in the firmware.
+    ("chip_limits.vdd_min", 650, 900, "mV"),
+];
 
 /// Reject a value outside its field's range in `FIELD_RANGES`, warning
 /// first so the refusal is visible even when the error is not.
@@ -1167,6 +1171,20 @@ mod tests {
     fn max_tdp_limit_rejects_out_of_range() {
         for raw in ["0", "49", "201", "-1", "150.5"] {
             assert!(check("chip_limits.max_tdp_limit", raw).is_err(), "{raw}");
+        }
+    }
+
+    #[test]
+    fn vdd_min_accepts_bounds() {
+        for raw in ["650", "780", "900"] {
+            assert!(check("chip_limits.vdd_min", raw).is_ok(), "{raw}");
+        }
+    }
+
+    #[test]
+    fn vdd_min_rejects_out_of_range() {
+        for raw in ["0", "649", "901", "-1", "780.5"] {
+            assert!(check("chip_limits.vdd_min", raw).is_err(), "{raw}");
         }
     }
 
