@@ -77,6 +77,10 @@ unconstrained (Gen 5 default). Set the instance whose
 `pcie_mode` is `EP` (`bh-mod get` prints this from cmfwcfg): typically
 pci0 on P150, pci1 on Galaxy, and swapped left/right on P300.
 
+`chip_limits.tdp_limit` accepts 50 to 200 W, the range the firmware keeps.
+The firmware also drops a `tdp_limit` above `max_tdp_limit` when that is set.
+`chip_limits.max_tdp_limit` accepts 50 to 200 W.
+
 Rejections happen before any flash write or chip reset, so a refused `set`
 leaves the override exactly as it was. Values are decimal.
 
@@ -84,9 +88,9 @@ leaves the override exactly as it was. Values are decimal.
 
 Two 4 KiB banks (`ccfgovra` at `0x1F5000`, `ccfgovrb` at `0x1F6000`) each
 store a 20-byte header followed by a `FwTableOverride` protobuf body. The
-firmware decodes the bank with the newer plausible sequence number into a
-`FwTableOverride` struct and applies each present field on top of the
-`cmfwcfg`-loaded `FwTable`. The other bank is the fallback if a write to
+firmware decodes the bank with the newer plausible sequence number as a
+`FwTable` on top of the `cmfwcfg`-loaded one, so each field present in the
+bank replaces its `cmfwcfg` value. The other bank is the fallback if a write to
 the active bank tears.
 
 `bh-mod set` and `bh-mod res` always write to the **inactive** bank,
@@ -94,9 +98,14 @@ leaving the active one intact as the rollback target. The new bank then
 becomes active on the next boot.
 
 The set of modifiable fields is defined by `fw_table_override.proto` —
-only fields explicitly exposed there can be set via `bh-mod`. Adding a
-new field requires editing the proto, the firmware's per-field merge
-list, and re-flashing.
+only fields explicitly exposed there can be set via `bh-mod`. From firmware
+19.18 on, the firmware accepts any `FwTable` field, so exposing a new field
+only needs a proto edit here. Older firmware applies only the fields on its
+own list and silently ignores the rest.
+
+The firmware still has the final say: it ignores `fw_bundle_version`, and
+drops an override of any numeric field outside its hard range, keeping the
+`cmfwcfg` value.
 
 ## Examples
 
