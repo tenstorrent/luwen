@@ -5,8 +5,15 @@
 //!
 //! Two 4 KiB SPI partitions hold a 20-byte header followed by a sparse
 //! `FwTableOverride` protobuf body. At boot the FW decodes the newer-seq
-//! valid bank's body into a fresh `FwTableOverride` (PB_DECODE_NULLTERMINATED)
-//! and applies each present field on top of the cmfwcfg-loaded `FwTable`.
+//! valid bank's body as a `FwTable` on top of the cmfwcfg-loaded one, so
+//! every field present in the body replaces the cmfwcfg value. Firmware
+//! before 19.18 instead decoded into a `FwTableOverride` and merged only the
+//! fields on its own list, ignoring the rest.
+//!
+//! `FwTableOverride` uses the same field numbers as `FwTable`, and the
+//! fields it does not reserve are the ones bh-mod lets users set. The FW
+//! still ignores `fw_bundle_version`, and drops an override of any numeric
+//! field outside its hard range.
 //!
 //! Writes always go to the inactive bank, leaving the active one as a
 //! torn-write fallback.

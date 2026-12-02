@@ -994,7 +994,12 @@ fn infer_value(raw: &str) -> Value {
 
 /// Inclusive `(path, min, max, unit)` bounds for fields whose legal range is
 /// narrower than their protobuf type.
-const FIELD_RANGES: &[(&str, u64, u64, &str)] = &[("chip_limits.max_tdp_limit", 50, 200, "W")];
+const FIELD_RANGES: &[(&str, u64, u64, &str)] = &[
+    // The firmware drops a tdp_limit override outside 50..=200 W, or above
+    // max_tdp_limit when that is set.
+    ("chip_limits.tdp_limit", 50, 200, "W"),
+    ("chip_limits.max_tdp_limit", 50, 200, "W"),
+];
 
 /// Reject a value outside its field's range in `FIELD_RANGES`, warning
 /// first so the refusal is visible even when the error is not.
@@ -1171,7 +1176,21 @@ mod tests {
     }
 
     #[test]
+    fn tdp_limit_accepts_bounds() {
+        for raw in ["50", "150", "200"] {
+            assert!(check("chip_limits.tdp_limit", raw).is_ok(), "{raw}");
+        }
+    }
+
+    #[test]
+    fn tdp_limit_rejects_out_of_range() {
+        for raw in ["0", "49", "201", "-1", "150.5"] {
+            assert!(check("chip_limits.tdp_limit", raw).is_err(), "{raw}");
+        }
+    }
+
+    #[test]
     fn unranged_field_is_unchecked() {
-        assert!(check("chip_limits.tdp_limit", "1000").is_ok());
+        assert!(check("chip_limits.kernel_throttler_stop_nops_freq", "100000").is_ok());
     }
 }
