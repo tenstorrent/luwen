@@ -77,6 +77,9 @@ unconstrained (Gen 5 default). Set the instance whose
 `pcie_mode` is `EP` (`bh-mod get` prints this from cmfwcfg): typically
 pci0 on P150, pci1 on Galaxy, and swapped left/right on P300.
 
+`chip_limits.max_tdp_limit` accepts 50 to 200 W. `chip_limits.vdd_min`
+accepts 650 to 900 mV, the range the firmware clamps it to.
+
 Rejections happen before any flash write or chip reset, so a refused `set`
 leaves the override exactly as it was. Values are decimal.
 
@@ -141,6 +144,13 @@ bh-mod set pci0_property_table.max_pcie_speed=4
 
 # Go back to the cmfwcfg generation
 bh-mod res pci0_property_table.max_pcie_speed
+
+# Raise the minimum core voltage on a marginal chip. Unlike a cmfwcfg
+# edit, this survives tt-flash updates.
+bh-mod set chip_limits.vdd_min=780
+
+# Go back to the cmfwcfg vdd_min
+bh-mod res chip_limits.vdd_min
 
 # Skip the boot-time cable fault check, so a 0 W 12V-2x6 power limit from
 # the DMC no longer puts the chip into low-power cable fault mode. For
