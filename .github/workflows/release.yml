@@ -149,7 +149,7 @@ jobs:
         run: |
           url=$(gh pr create --base main --head "$BRANCH" \
             --title "chore(release): bump version to $TAG" \
-            --body "Release: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG")
+            --body "Release: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG. Merge with \"Create a merge commit\" so the $TAG tag stays on main.")
           echo "::notice title=Pull request::$url"
       - name: Revoke the release-pr token
         if: always() && steps.release_pr_token.outputs.token != ''
