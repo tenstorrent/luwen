@@ -121,35 +121,43 @@ jobs:
             -f event_type=publish \
             -F client_payload[tag]="v${{ needs.commit.outputs.version }}"
 
-  # Merge the release branch
-  merge:
+  # Open the release pull request
+  pr:
     needs:
       - branch
+      - commit
       - release
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
-      contents: write
+      id-token: write
     steps:
-      - uses: actions/checkout@v6
+      # Actions cannot open PRs
+      - name: Get the release-pr token
+        id: release_pr_token
+        timeout-minutes: 10
+        uses: tenstorrent/.github/actions/vault-secrets@vault-secrets-v1.1.0
         with:
-          fetch-tags: true
-          fetch-depth: 0
-      - name: Merge release branch
+          role: release
+          github-token: release-pr
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ steps.release_pr_token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ needs.branch.outputs.ref }}
+          TAG: v${{ needs.commit.outputs.version }}
         run: |
-          git merge --ff-only origin/${{ needs.branch.outputs.ref }}
-          git push
-
-  # Delete the release branch
-  cleanup:
-    if: always() && needs.branch.result == 'success'
-    needs:
-      - branch
-      - merge
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-      - name: Delete release branch
+          url=$(gh pr create --base main --head "$BRANCH" \
+            --title "chore(release): bump version to $TAG" \
+            --body "Release: $GITHUB_SERVER_URL/$GH_REPO/releases/tag/$TAG. Merge with \"Create a merge commit\" so the $TAG tag stays on main.")
+          echo "::notice title=Pull request::$url"
+      - name: Revoke the release-pr token
+        if: always() && steps.release_pr_token.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.release_pr_token.outputs.token }}
         run: |
-          git push origin --delete "${{ needs.branch.outputs.ref }}"
+          curl -fsS --max-time 30 -X DELETE \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/installation/token \
+            || echo "::warning::Token revoke failed. It expires within an hour."
